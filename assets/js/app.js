@@ -251,9 +251,22 @@ function renderExperience() {
 function renderTechStack() {
   const cloud = document.getElementById('tech-cloud');
   if (!cloud) return;
-  cloud.innerHTML = PORTFOLIO_DATA.techStack
-    .map(t => `<span class="tech-tag">${t}</span>`)
-    .join('');
+  const tags = PORTFOLIO_DATA.techStack;
+
+  if (window.innerWidth >= 960) {
+    // Desktop: marquee infinito
+    const doubled = [...tags, ...tags];
+    cloud.classList.remove('reveal');
+    cloud.innerHTML = `
+      <div class="tech-marquee-outer reveal">
+        <div class="tech-marquee-track">
+          ${doubled.map(t => `<span class="tech-tag">${t}</span>`).join('')}
+        </div>
+      </div>
+    `;
+  } else {
+    cloud.innerHTML = tags.map(t => `<span class="tech-tag">${t}</span>`).join('');
+  }
 }
 
 // ── Contact ────────────────────────────────────────────────────
@@ -306,14 +319,138 @@ function renderContact() {
   }
 }
 
+// ═══ EFECTOS PREMIUM DE ESCRITORIO ════════════════════════════
+
+// ── Hero Glow ──────────────────────────────────────────────────
+function initHeroGlow() {
+  const hero = document.querySelector('.hero');
+  if (!hero) return;
+  const glow = document.createElement('div');
+  glow.className = 'hero__glow';
+  glow.setAttribute('aria-hidden', 'true');
+  hero.appendChild(glow);
+}
+
+// ── Cursor Magnético ───────────────────────────────────────────
+function initCursor() {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+  document.body.classList.add('has-custom-cursor');
+
+  const dot  = document.createElement('div');
+  const ring = document.createElement('div');
+  dot.className  = 'cursor-dot';
+  ring.className = 'cursor-ring';
+  document.body.appendChild(dot);
+  document.body.appendChild(ring);
+
+  let mx = -200, my = -200;
+  let rx = -200, ry = -200;
+
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+
+  (function loop() {
+    dot.style.left = mx + 'px';
+    dot.style.top  = my + 'px';
+    rx += (mx - rx) * 0.13;
+    ry += (my - ry) * 0.13;
+    ring.style.left = rx + 'px';
+    ring.style.top  = ry + 'px';
+    requestAnimationFrame(loop);
+  })();
+
+  // Estado hovered en elementos interactivos
+  document.querySelectorAll('a, button, .project-card, .vp-card, .tech-tag')
+    .forEach(el => {
+      el.addEventListener('mouseenter', () => ring.classList.add('hovered'));
+      el.addEventListener('mouseleave', () => ring.classList.remove('hovered'));
+    });
+
+  document.addEventListener('mousedown', () => ring.classList.add('clicking'));
+  document.addEventListener('mouseup',   () => ring.classList.remove('clicking'));
+}
+
+// ── Tilt 3D en Cards ───────────────────────────────────────────
+function initCardTilt() {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+  document.querySelectorAll('.project-card, .vp-card').forEach(card => {
+    card.addEventListener('mouseenter', () => {
+      card.style.transition = 'box-shadow 0.4s var(--ease), border-color 0.4s var(--ease)';
+    });
+
+    card.addEventListener('mousemove', e => {
+      const r  = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top)  / r.height;
+      const rx = (py - 0.5) * -12;
+      const ry = (px - 0.5) *  12;
+      card.style.transform =
+        `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(6px) translateY(-4px)`;
+    });
+
+    card.addEventListener('mouseleave', () => {
+      card.style.transition =
+        'transform 0.55s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s var(--ease), border-color 0.4s var(--ease)';
+      card.style.transform = '';
+    });
+  });
+}
+
+// ── Contador Animado de Estadísticas ──────────────────────────
+function initStatCounter() {
+  const els = document.querySelectorAll('.stat__value');
+  if (!els.length) return;
+
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const el     = entry.target;
+      const full   = el.textContent.trim();
+      const num    = parseInt(full, 10);
+      const suffix = full.replace(/[0-9]/g, '');
+      if (isNaN(num)) return;
+
+      const DURATION = 1400;
+      const t0 = performance.now();
+      (function tick(now) {
+        const p = Math.min((now - t0) / DURATION, 1);
+        const e = 1 - Math.pow(1 - p, 3); // ease-out cubic
+        el.textContent = Math.round(e * num) + suffix;
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+
+      io.unobserve(el);
+    });
+  }, { threshold: 0.6 });
+
+  els.forEach(el => io.observe(el));
+}
+
+// ── Text Line Reveal ───────────────────────────────────────────
+function initTextReveal() {
+  if (window.innerWidth < 960) return;
+
+  [
+    ...document.querySelectorAll('.section__title'),
+    ...document.querySelectorAll('.contact__headline'),
+  ].forEach(el => {
+    const parts = el.innerHTML.split(/<br\s*\/?>/i);
+    el.innerHTML = parts
+      .map(p => `<span class="text-line"><span class="text-line-inner">${p}</span></span>`)
+      .join('');
+    el.classList.add('split-title');
+  });
+}
+
 // ── Bootstrap ──────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  // Theme & UI chrome
+  // Tema & chrome de UI
   initTheme();
   initNav();
   initScrollProgress();
 
-  // Render data into DOM
+  // Renderizar datos en el DOM
   renderHero();
   renderAbout();
   renderValueProps();
@@ -322,9 +459,18 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTechStack();
   renderContact();
 
-  // Animations (must run AFTER renders so dynamic .reveal elements exist)
+  // Efectos premium (deben ejecutarse después del render)
+  initHeroGlow();
+  initTextReveal();   // modifica DOM antes que el observer
+
+  // Animaciones de scroll
   initScrollReveal();
+  initStatCounter();
   initActiveNavLinks();
+
+  // Efectos interactivos
+  initCardTilt();
+  initCursor();
 
   // Three.js background
   if (typeof ParticleBackground !== 'undefined') {
